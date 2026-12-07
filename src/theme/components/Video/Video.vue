@@ -60,7 +60,7 @@
         v-if="isPaused"
         class="video__icon video__icon--play svg svg--align-height"
         aria-hidden="true"
-        v-html="PlayIcon"
+        v-html="playIconMarkup"
       >
       </span>
 
@@ -68,7 +68,7 @@
         v-else
         class="video__icon video__icon--pause svg svg--align-height"
         aria-hidden="true"
-        v-html="PauseIcon"
+        v-html="pauseIconMarkup"
       >
       </span>
     </button>
@@ -131,6 +131,18 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+
+  // Raw SVG markup for the control button, e.g. a site's own icon imported
+  // with ?raw. Each falls back to the shared icon.
+  playIcon: {
+    type: String,
+    default: null,
+  },
+
+  pauseIcon: {
+    type: String,
+    default: null,
+  },
 });
 
 const emit = defineEmits([ 'videoLoaded', 'videoEnded' ]);
@@ -144,6 +156,9 @@ const observer = ref(null);
 const onResizeHandler = ref(null);
 
 const eagerLoad = computed(() => props.loadType === 'eager');
+
+const playIconMarkup = computed(() => props.playIcon || PlayIcon);
+const pauseIconMarkup = computed(() => props.pauseIcon || PauseIcon);
 
 const isSingleVideo = computed(() => {
   const { tabletVideo, mobileVideo } = props.videoOptions;
@@ -263,9 +278,16 @@ const onIntersection = ([entry]) => {
   observer.value.unobserve(video.value);
 };
 
-const load = async () => {
+// Counts loads, so a play() from a load that a newer one has replaced (a
+// second resize while it was pending) can't change the button.
+let loadId = 0;
+
+// `resume` is for a reload on resize: play again only if the video was
+// playing. The first load plays only with attributes.autoplay.
+const load = async ({ resume = null } = {}) => {
   if (isLoaded.value) return;
 
+  const id = ++loadId;
   const { mp4, webm, mov } = getSrc();
 
   if (eagerLoad.value) {
@@ -284,17 +306,30 @@ const load = async () => {
 
   video.value.load();
 
-  if (props.attributes.autoplay) {
-    await video.value.play();
-    isPaused.value = false;
-
-    // Only once play() has settled: pausing a pending play() rejects it and
-    // would leave the rest of load() unrun.
-    pauseIfReducedMotion();
-  }
-
+  // video.load() stops playback, so the button follows what actually plays.
+  // The new file is in place from here, so the video counts as loaded before
+  // play() settles: a resize across another breakpoint meanwhile reloads it
+  // rather than being ignored.
+  isPaused.value = true;
   isLoaded.value = true;
   emit('videoLoaded');
+
+  if (!(resume ?? !!props.attributes.autoplay)) return;
+
+  // A browser that refuses to play (autoplay blocked) leaves it on Play. A
+  // newer load's video.load() aborts this play(); its result is ignored.
+  try {
+    await video.value.play();
+    if (id !== loadId) return;
+    isPaused.value = false;
+
+    // Only autoplay gives way to reduced motion: a reload on resize resumes a
+    // video the visitor chose to play. Pausing waits for play() to settle,
+    // since pausing a pending play() rejects it.
+    if (resume === null) pauseIfReducedMotion();
+  } catch {
+    if (id === loadId) isPaused.value = true;
+  }
 };
 
 const getSrc = () => {
@@ -341,8 +376,16 @@ const onResize = () => {
 
   if (eagerLoad.value && isSingleVideo.value) return;
 
+  // Reloading stops the video; resume only if it was playing, so a video the
+  // visitor paused stays paused. The native autoplay attribute (from
+  // attributes.autoplay) would start any reloaded video by itself, so it
+  // comes off: load() decides whether to play. Vue re-applies it only if
+  // `attributes` changes.
+  const wasPlaying = !video.value.paused;
+  video.value.autoplay = false;
+
   isLoaded.value = false;
-  load();
+  load({ resume: wasPlaying });
 };
 
 const mountResizeHandler = () => debounce(onResize, 300);

@@ -4,6 +4,7 @@
     class="base-form-combo-box base-form__field-wrap base-form__field-wrap--combo-box input-wrap combo-box"
     :class="{
       'has-error': !!errMsg,
+      'has-value': !!modelValue,
       'is-expanded': isExpanded,
     }"
   >
@@ -16,9 +17,21 @@
       :aria-label="triggerButtonLabel"
       :aria-expanded="isExpanded ? 'true' : 'false'"
       :aria-controls="`${name}-listbox`"
+      :aria-describedby="`${name}-description`"
+      :aria-invalid="errMsg ? 'true' : undefined"
       @click.prevent="handleToggleClick"
       @keydown="handleToggleKeypress"
     >
+      <!-- With floatingLabel, the label stays on the page beside the value, so
+      a consumer can float it. It's aria-hidden because the button's
+      aria-label already names the field. -->
+      <span
+        v-if="floatingLabel"
+        class="combo-box__label label"
+        aria-hidden="true"
+        v-text="label"
+      ></span>
+
       <span
         class="combo-box__btn-text combo-box-text"
         v-text="triggerButtonText"
@@ -53,6 +66,18 @@
         ></span>
       </li>
     </ul>
+
+    <div
+      :id="`${name}-description`"
+      class="base-form-combo-box__description field-description"
+    >
+      <span
+        v-if="errMsg"
+        class="base-form-combo-box__error-msg field-error"
+      >
+        {{ errMsg }}
+      </span>
+    </div>
   </div>
 </template>
 
@@ -81,6 +106,20 @@ const props = defineProps({
     default: false,
   },
 
+  // Renders the label in its own element that stays after a selection, instead
+  // of the value replacing it, so it can be styled as a floating label.
+  floatingLabel: {
+    type: Boolean,
+    required: false,
+    default: false,
+  },
+
+  requiredErrorMessage: {
+    type: String,
+    required: false,
+    default: `Required`,
+  },
+
   attributes: {
     type: Object,
     required: false,
@@ -102,6 +141,9 @@ const isExpanded = ref(false);
 const focusedOption = ref(null);
 const errMsg = ref('');
 
+// Set the first time the field is validated, as in the other BaseForm fields.
+const validated = ref(false);
+
 const registerToForm = inject('registerToForm');
 
 onMounted(() => {
@@ -111,7 +153,7 @@ onMounted(() => {
   });
 });
 
-const triggerButtonText = computed(() => props.modelValue || props.label);
+const triggerButtonText = computed(() => (props.floatingLabel ? props.modelValue : props.modelValue || props.label));
 
 const triggerButtonLabel = computed(() => `${props.label} ${props.modelValue || ''}`);
 
@@ -120,13 +162,21 @@ const setOptionRef = (el, index) => {
 };
 
 const validateField = () => {
+  validated.value = true;
+
   const hasValue = !!props.modelValue;
   const isValid = props.required ? hasValue : true;
 
-  errMsg.value = isValid ? '' : `Required`;
+  errMsg.value = isValid ? '' : props.requiredErrorMessage;
 
   return isValid;
 };
+
+// Arrow keys choose an option without going through handleOptionClick, so
+// without this an error outlived the value that corrected it.
+watch(() => props.modelValue, () => {
+  if (validated.value) validateField();
+});
 
 const focusField = () => {
   triggerRef.value.focus();
