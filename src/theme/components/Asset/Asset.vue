@@ -22,6 +22,7 @@
       v-else
       :image="asset?.image"
       :loading="loading"
+      :sizes="sizes"
       :modifierClass="modifierClass"
     />
   </div>
@@ -43,6 +44,13 @@ const props = defineProps({
   loading: {
     type: String,
     default: 'lazy',
+  },
+
+  // Image display width as an HTML `sizes` value; see Image's `sizes` prop.
+  // Leave empty to keep serving the original upload on desktop.
+  sizes: {
+    type: String,
+    default: '',
   },
 
   // Video loading strategy: 'lazy' defers until the video scrolls into view.
