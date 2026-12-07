@@ -225,7 +225,7 @@ const mountVideo = () => {
 
   if (eagerLoad.value) {
     isLoaded.value = true;
-    if (props.attributes.autoplay) playVideo()?.then(pauseIfReducedMotion);
+    if (props.attributes.autoplay) Promise.resolve(playVideo()).then(pauseIfReducedMotion);
   } else if (props.loadType === 'lazy') {
     observe();
   }
