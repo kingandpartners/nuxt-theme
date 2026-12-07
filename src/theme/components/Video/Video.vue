@@ -240,7 +240,7 @@ const mountVideo = () => {
 
   if (eagerLoad.value) {
     isLoaded.value = true;
-    if (props.attributes.autoplay) playVideo();
+    if (props.attributes.autoplay) Promise.resolve(playVideo()).then(pauseIfReducedMotion);
   } else if (props.loadType === 'lazy') {
     observe();
   }
@@ -320,7 +320,13 @@ const load = async ({ resume = null } = {}) => {
   // newer load's video.load() aborts this play(); its result is ignored.
   try {
     await video.value.play();
-    if (id === loadId) isPaused.value = false;
+    if (id !== loadId) return;
+    isPaused.value = false;
+
+    // Only autoplay gives way to reduced motion: a reload on resize resumes a
+    // video the visitor chose to play. Pausing waits for play() to settle,
+    // since pausing a pending play() rejects it.
+    if (resume === null) pauseIfReducedMotion();
   } catch {
     if (id === loadId) isPaused.value = true;
   }
@@ -402,6 +408,14 @@ const playVideo = () => {
 const pauseVideo = () => {
   video.value.pause();
   isPaused.value = true;
+};
+
+// Autoplay is left as is; someone who asked for less motion just gets it
+// paused straight away, with the play control to start it themselves.
+const pauseIfReducedMotion = () => {
+  if (typeof window === 'undefined') return;
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  pauseVideo();
 };
 
 const handleVideoEnd = () => {
