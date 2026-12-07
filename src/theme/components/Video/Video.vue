@@ -370,6 +370,7 @@ const pauseVideo = () => {
 // Autoplay is left as is; someone who asked for less motion just gets it
 // paused straight away, with the play control to start it themselves.
 const pauseIfReducedMotion = () => {
+  if (typeof window === 'undefined') return;
   if (!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
   pauseVideo();
 };
