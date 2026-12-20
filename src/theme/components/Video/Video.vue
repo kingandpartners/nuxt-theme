@@ -240,7 +240,12 @@ const mountVideo = () => {
 
   if (eagerLoad.value) {
     isLoaded.value = true;
-    if (props.attributes.autoplay) Promise.resolve(playVideo()).then(pauseIfReducedMotion);
+    if (props.attributes.autoplay) {
+      // A refused or interrupted play() (AbortError) leaves it on Play.
+      Promise.resolve(playVideo())
+        .then(pauseIfReducedMotion)
+        .catch(() => { isPaused.value = true; });
+    }
   } else if (props.loadType === 'lazy') {
     observe();
   }
@@ -394,7 +399,8 @@ const toggleVideo = () => {
   if (!isLoaded.value) return;
 
   if (isPaused.value) {
-    playVideo();
+    // A pause() or reload before play() settles rejects it with AbortError.
+    Promise.resolve(playVideo()).catch(() => { isPaused.value = true; });
   } else {
     pauseVideo();
   }
