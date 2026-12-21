@@ -406,9 +406,15 @@ const toggleVideo = () => {
   }
 };
 
-const playVideo = () => {
+const playVideo = async () => {
   isPaused.value = false;
-  return video.value.play();
+
+  try {
+    await video.value.play();
+  } catch {
+    // The browser can refuse to play (NotAllowedError); stay on Play.
+    isPaused.value = true;
+  }
 };
 
 const pauseVideo = () => {
