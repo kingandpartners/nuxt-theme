@@ -73,6 +73,7 @@ const openModal = (btn = null) => {
   modalElem.value.classList.add('open');
 
   setTimeout(() => {
+    if (!underlayElem.value || !modalElem.value) return;
     underlayElem.value.classList.add('show');
     modalElem.value.classList.add('show');
     document.body.classList.add('overflow-hidden');
@@ -96,8 +97,8 @@ const closeModal = () => {
   if (focusTrap) focusTrap.unset();
 
   setTimeout(() => {
-    modalElem.value.classList.remove('open');
-    underlayElem.value.classList.remove('open');
+    modalElem.value?.classList.remove('open');
+    underlayElem.value?.classList.remove('open');
 
     if (triggerBtn.value) {
       triggerBtn.value?.focus();
