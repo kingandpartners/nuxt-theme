@@ -262,7 +262,7 @@ const updatePoster = () => {
     poster = props.videoOptions.mobilePoster?.url;
   }
 
-  if (poster) {
+  if (poster && video.value) {
     video.value.setAttribute('poster', poster);
   }
 };
